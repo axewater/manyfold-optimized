@@ -136,9 +136,16 @@ class ModelFile < ApplicationRecord
     result
   end
 
-  # TODO: this should move to Shrine metadata processing to be more efficient
+  # Calculates SHA512 digest using streaming to avoid loading entire file into memory
+  # Uses 8KB chunks to maintain constant memory usage regardless of file size
   def calculate_digest
-    Digest::SHA512.new.update(attachment.read).hexdigest
+    digest = Digest::SHA512.new
+    attachment.open do |io|
+      while (chunk = io.read(8192))
+        digest.update(chunk)
+      end
+    end
+    digest.hexdigest
   rescue Errno::ENOENT
     nil
   end

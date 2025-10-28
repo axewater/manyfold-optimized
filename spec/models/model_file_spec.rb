@@ -53,6 +53,18 @@ RSpec.describe ModelFile do
     it "calculates digest for a file" do
       expect(part.calculate_digest.first(16)).to eq("8a0f188378204b67")
     end
+
+    it "uses streaming when calculating digest to avoid loading entire file into memory" do
+      # Mock the IO to verify we're reading in chunks rather than all at once
+      io_mock = double("io")
+      allow(io_mock).to receive(:read).with(8192).and_return("chunk1", "chunk2", nil)
+      allow(part.attachment).to receive(:open).and_yield(io_mock)
+
+      digest = part.calculate_digest
+      expect(digest).to be_a(String)
+      expect(digest.length).to eq(128) # SHA512 hex digest length
+      expect(io_mock).to have_received(:read).with(8192).at_least(3).times
+    end
   end
 
   it "finds duplicate files using digest" do # rubocop:todo RSpec/ExampleLength, RSpec/MultipleExpectations
